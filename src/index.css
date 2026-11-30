@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-page: #ffffff;
+    --text-primary: #111111;
+    --text-secondary: #6b6b6b;
+    --border-hairline: #d9d9d9;
+    --surface-card: #f4f4f4;
+  }
+
+  * {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  html {
+    font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    background-color: #ffffff;
+    color: #111111;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background-color: #ffffff;
+    color: #111111;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  /* High-contrast visible keyboard focus ring */
+  :focus-visible {
+    outline: 2px solid #111111;
+    outline-offset: 2px;
+  }
+
+  .dark-surface :focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+  }
+}
+
+/* Marquee animation for announcement bar */
+@keyframes ameri-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ameri-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: ameri-marquee 24s linear infinite;
+  will-change: transform;
+}
+
+.ameri-marquee-wrapper:hover .ameri-marquee-track,
+.ameri-marquee-wrapper:focus-within .ameri-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Subtle hero ambient motion when video URL is not set */
+@keyframes ameri-hero-pan {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.04) translate3d(0, -0.5%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+.ameri-hero-motion {
+  animation: ameri-hero-pan 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ameri-hero-motion-paused {
+  animation-play-state: paused;
+}
+
+@keyframes ameri-hero-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ameri-hero-spinner {
+  animation: ameri-hero-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .ameri-marquee-track {
+    animation: none !important;
+    transform: none !important;
+  }
+  .ameri-hero-motion {
+    animation: none !important;
+    transform: none !important;
+  }
+  .ameri-hero-spinner {
+    display: none !important;
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
