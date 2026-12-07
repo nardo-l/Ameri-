@@ -30,7 +30,7 @@ export function CommunityPage({ onNavigate }: CommunityPageProps) {
   return (
     <div>
       {/* Editorial Hero Banner */}
-      <section className="relative w-full h-[55vh] min-h-[360px] max-h-[580px] bg-[#111111] overflow-hidden">
+      <section className="relative w-full aspect-[8/5] md:aspect-[21/9] bg-[#111111] overflow-hidden mb-[64px]">
         <img
           src={COMMUNITY_BANNER_IMAGE}
           alt="AMERI community members standing outside gallery"
@@ -38,11 +38,11 @@ export function CommunityPage({ onNavigate }: CommunityPageProps) {
           className="absolute inset-0 w-full h-full object-cover object-center"
         />
         <div className="absolute inset-0 bg-black/45" aria-hidden="true" />
-        <div className="relative z-10 h-full max-w-[1440px] mx-auto px-4 md:px-8 flex flex-col items-center justify-center text-center">
-          <p className="text-[12px] uppercase tracking-[0.16em] text-white/85 mb-3">
+        <div className="relative z-10 h-full max-w-[1440px] mx-auto px-4 md:px-8 flex flex-col items-start justify-center text-left">
+          <p className="text-[12px] uppercase tracking-[0.16em] text-white/85 mb-3 pl-4 md:pl-0">
             AMERI JOURNAL &amp; STOCKISTS
           </p>
-          <h1 className="text-[48px] sm:text-[60px] md:text-[72px] font-medium leading-[0.94] tracking-[-0.03em] uppercase text-white">
+          <h1 className="text-[48px] sm:text-[60px] md:text-[72px] font-medium leading-[0.94] tracking-[-0.03em] uppercase text-white pl-4 md:pl-0">
             THE COMMUNITY
           </h1>
         </div>

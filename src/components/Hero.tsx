@@ -47,10 +47,10 @@ export function Hero({ onShopNow }: HeroProps) {
 
   return (
     <section
-      className="relative w-full h-[76vh] min-h-[500px] max-h-[820px] bg-[#E5E5E5] overflow-hidden"
+      className="relative w-full aspect-[9/7] md:aspect-[16/7] md:max-h-[80vh] bg-[#E5E5E5] overflow-hidden mb-[64px]"
       aria-label="Featured campaign"
     >
-      {/* Video Layer (fades in when ready; no poster or background image) */}
+      {/* Video Layer (fades in when ready) */}
       {HERO_VIDEO_URL && !isFallback && (
         <video
           ref={videoRef}
@@ -76,7 +76,7 @@ export function Hero({ onShopNow }: HeroProps) {
         aria-hidden="true"
       />
 
-      {/* Solid #E5E5E5 Loading Overlay + Minimal Spinner + "LOADING" */}
+      {/* Solid #E5E5E5 Loading Overlay */}
       <div
         className={`absolute inset-0 z-20 bg-[#E5E5E5] flex flex-col items-center justify-center transition-opacity duration-500 ${
           isLoading ? 'opacity-100' : 'opacity-0 pointer-events-none'
@@ -92,7 +92,7 @@ export function Hero({ onShopNow }: HeroProps) {
         </span>
       </div>
 
-      {/* Centered Hero Copy & SHOP NOW CTA (hidden while loading, fades in when ready or on fallback) */}
+      {/* Centered Hero Copy & SHOP NOW CTA */}
       <div
         className={`relative z-10 h-full max-w-[1440px] mx-auto px-4 md:px-8 flex flex-col items-center justify-center text-center transition-opacity duration-500 ${
           isLoading ? 'opacity-0 pointer-events-none' : 'opacity-100'
@@ -100,14 +100,14 @@ export function Hero({ onShopNow }: HeroProps) {
         aria-hidden={isLoading}
       >
         <p
-          className={`text-[12px] md:text-[13px] tracking-[0.18em] uppercase mb-3 ${
+          className={`text-[0.75rem] tracking-[0.18em] uppercase mb-3 ${
             isReady ? 'text-white/90' : 'text-[#4A4A4A]'
           }`}
         >
           {HERO_COLLECTION_TITLE}
         </p>
         <h1
-          className={`text-[54px] sm:text-[68px] md:text-[88px] font-medium leading-[0.92] tracking-[-0.03em] uppercase mb-7 ${
+          className={`text-[clamp(2rem,9vw,3rem)] md:text-[88px] font-medium leading-[0.92] tracking-[-0.03em] uppercase mb-7 ${
             isReady ? 'text-white' : 'text-[#111111]'
           }`}
         >
@@ -117,7 +117,8 @@ export function Hero({ onShopNow }: HeroProps) {
           type="button"
           onClick={onShopNow}
           tabIndex={isLoading ? -1 : 0}
-          className={`bg-[#FFFFFF] text-[#111111] px-8 py-3.5 text-[13px] font-medium tracking-[0.12em] uppercase hover:bg-[#111111] hover:text-[#FFFFFF] border transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+          style={{ width: '210px', height: '50px' }}
+          className={`bg-[#FFFFFF] text-[#111111] text-[13px] font-medium tracking-[0.12em] uppercase hover:bg-[#111111] hover:text-[#FFFFFF] border transition-colors duration-150 flex items-center justify-center shrink-0 cursor-pointer ${
             isReady ? 'border-[#FFFFFF]' : 'border-[#111111]'
           }`}
         >
