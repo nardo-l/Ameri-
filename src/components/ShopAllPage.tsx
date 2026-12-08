@@ -44,7 +44,7 @@ export function ShopAllPage({
       case 'price-desc':
         return base.sort((a, b) => b.price - a.price);
       case 'featured':
-        return base.sort((a, b) => Number(b.featured) - Number(a.featured));
+        return base;
       case 'newest':
       default:
         return base.sort(

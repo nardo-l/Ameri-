@@ -15,7 +15,11 @@ import { NavDrawer } from './components/NavDrawer';
 import { ProductPage } from './components/ProductPage';
 import { ShopAllPage } from './components/ShopAllPage';
 import { FALLBACK_WHATSAPP_NUMBER } from './data/catalog';
-import { fetchActiveProducts, fetchWhatsappNumber } from './lib/storeApi';
+import {
+  fetchActiveProducts,
+  fetchFeaturedProducts,
+  fetchWhatsappNumber,
+} from './lib/storeApi';
 import {
   AccountSection,
   AppView,
@@ -36,6 +40,7 @@ export default function App() {
 
   const [whatsappNumber, setWhatsappNumber] = useState<string>(FALLBACK_WHATSAPP_NUMBER);
   const [products, setProducts] = useState<StoreProduct[]>([]);
+  const [featuredProducts, setFeaturedProducts] = useState<StoreProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -54,11 +59,13 @@ export default function App() {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const [activeProducts, fetchedWhatsapp] = await Promise.all([
+      const [activeProducts, latestFeatured, fetchedWhatsapp] = await Promise.all([
         fetchActiveProducts(),
+        fetchFeaturedProducts(),
         fetchWhatsappNumber(),
       ]);
       setProducts(activeProducts);
+      setFeaturedProducts(latestFeatured);
       setWhatsappNumber(fetchedWhatsapp);
     } catch (err) {
       console.error('Store load failed:', err);
@@ -190,6 +197,7 @@ export default function App() {
         {view === 'home' && (
           <HomePage
             products={products}
+            featuredProducts={featuredProducts}
             isLoading={isLoading}
             error={loadError}
             onRetry={loadStoreData}

@@ -15,7 +15,6 @@ export interface StoreProduct {
   category: string;
   price: number;
   images: string[];
-  featured: boolean;
   variants: StoreVariant[];
   stock: number;
   created_at: string;

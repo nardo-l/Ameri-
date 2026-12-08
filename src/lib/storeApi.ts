@@ -84,7 +84,6 @@ function normalizeProduct(
     category: typeof raw.category === 'string' && raw.category.trim() ? raw.category : 'Essentials',
     price: typeof raw.price === 'number' ? raw.price : Number(raw.price ?? 0),
     images,
-    featured: Boolean(raw.featured),
     variants,
     stock: Number.isFinite(rawStock) ? rawStock : 0,
     created_at: String(raw.created_at ?? ''),
@@ -107,7 +106,7 @@ export async function fetchActiveProducts(): Promise<StoreProduct[]> {
   const client = requireSupabase();
   const { data, error } = await client
     .from('products')
-    .select('id,name,slug,description,category,price,images,featured,variants,stock,created_at')
+    .select('id,name,slug,description,category,price,images,variants,stock,created_at')
     .eq('website_id', SITE_ID)
     .eq('status', 'active')
     .order('sort_order')
@@ -124,13 +123,36 @@ export async function fetchActiveProducts(): Promise<StoreProduct[]> {
 }
 
 /**
+ * Fetches the 3 most recently added active products for the Featured section.
+ */
+export async function fetchFeaturedProducts(): Promise<StoreProduct[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('products')
+    .select('id,name,slug,description,category,price,images,variants,stock,created_at')
+    .eq('website_id', SITE_ID)
+    .eq('status', 'active')
+    .order('created_at', { ascending: false })
+    .limit(3);
+
+  if (error) {
+    console.error('Supabase featured products query failed:', error);
+    throw new Error("Couldn't load the store. Please try again.");
+  }
+
+  return (data ?? []).map((row) =>
+    normalizeProduct(client, row as Record<string, unknown>)
+  );
+}
+
+/**
  * Fetches a single active product by slug for this website_id from the "products" table.
  */
 export async function fetchProductBySlug(slug: string): Promise<StoreProduct | null> {
   const client = requireSupabase();
   const { data, error } = await client
     .from('products')
-    .select('id,name,slug,description,category,price,images,featured,variants,stock,created_at')
+    .select('id,name,slug,description,category,price,images,variants,stock,created_at')
     .eq('website_id', SITE_ID)
     .eq('slug', slug)
     .eq('status', 'active')

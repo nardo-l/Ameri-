@@ -7,6 +7,7 @@ import { ProductCardSkeleton } from './ProductCardSkeleton';
 
 interface HomePageProps {
   products: StoreProduct[];
+  featuredProducts: StoreProduct[];
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -17,6 +18,7 @@ interface HomePageProps {
 
 export function HomePage({
   products,
+  featuredProducts,
   isLoading,
   error,
   onRetry,
@@ -24,69 +26,69 @@ export function HomePage({
   onSelectProduct,
   onAddToBag,
 }: HomePageProps) {
-  const featuredProducts = products.filter((p) => p.featured);
   const shopAllPreview = products.slice(0, 8);
+  const showFeaturedSection = isLoading || Boolean(error) || featuredProducts.length > 0;
 
   return (
     <div>
       {/* 1. Full-Width Video/Campaign Hero */}
       <Hero onShopNow={() => onNavigate('shop-all')} />
 
-      {/* 2. Featured / Archive Section */}
-      <section
-        className="max-w-[1440px] mx-auto px-4 md:px-8 py-14 md:py-20"
-        aria-labelledby="featured-heading"
-      >
-        <div className="flex items-end justify-between gap-4 pb-6 md:pb-8 border-b border-[#D9D9D9] mb-8 md:mb-10">
-          <h2
-            id="featured-heading"
-            className="text-[48px] sm:text-[56px] md:text-[64px] font-normal leading-[0.94] tracking-[-0.03em] uppercase text-[#111111]"
-          >
-            FEATURED
-          </h2>
-          {!isLoading && !error && featuredProducts.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onNavigate('shop-all')}
-              className="text-[13px] font-medium uppercase tracking-[0.1em] text-[#111111] underline underline-offset-4 hover:opacity-65 transition-opacity whitespace-nowrap shrink-0 pb-1 cursor-pointer"
+      {/* 2. Featured / Latest 3 Pieces Section */}
+      {showFeaturedSection && (
+        <section
+          className="max-w-[1440px] mx-auto px-4 md:px-8 py-14 md:py-20"
+          aria-labelledby="featured-heading"
+        >
+          <div className="flex items-end justify-between gap-4 pb-6 md:pb-8 border-b border-[#D9D9D9] mb-8 md:mb-10">
+            <h2
+              id="featured-heading"
+              className="text-[48px] sm:text-[56px] md:text-[64px] font-normal leading-[0.94] tracking-[-0.03em] uppercase text-[#111111]"
             >
-              VIEW ALL
-            </button>
-          )}
-        </div>
+              FEATURED
+            </h2>
+            {!isLoading && !error && featuredProducts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('shop-all')}
+                className="text-[13px] font-medium uppercase tracking-[0.1em] text-[#111111] underline underline-offset-4 hover:opacity-65 transition-opacity whitespace-nowrap shrink-0 pb-1 cursor-pointer"
+              >
+                VIEW ALL
+              </button>
+            )}
+          </div>
 
-        {isLoading ? (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12">
-            {[0, 1, 2, 3].map((idx) => (
-              <ProductCardSkeleton key={idx} />
-            ))}
-          </div>
-        ) : error ? (
-          <div className="border border-[#D9D9D9] p-6 md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <p className="text-[14px] text-[#111111]">{error}</p>
-            <button
-              type="button"
-              onClick={onRetry}
-              className="px-6 py-3 bg-[#111111] text-[#FFFFFF] text-[12px] font-medium uppercase tracking-[0.1em] hover:bg-[#2A2A2A] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              RETRY
-            </button>
-          </div>
-        ) : featuredProducts.length === 0 ? (
-          <EmptyDropState />
-        ) : (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12">
-            {featuredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onSelectProduct={onSelectProduct}
-                onAddToBag={onAddToBag}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+          {isLoading ? (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12">
+              {[0, 1, 2].map((idx) => (
+                <ProductCardSkeleton key={idx} />
+              ))}
+            </div>
+          ) : error ? (
+            <div className="border border-[#D9D9D9] p-6 md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <p className="text-[14px] text-[#111111]">{error}</p>
+              <button
+                type="button"
+                onClick={onRetry}
+                className="px-6 py-3 bg-[#111111] text-[#FFFFFF] text-[12px] font-medium uppercase tracking-[0.1em] hover:bg-[#2A2A2A] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                RETRY
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12">
+              {featuredProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onSelectProduct={onSelectProduct}
+                  onAddToBag={onAddToBag}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 3. Full-Width Community Banner */}
       <section
