@@ -18,12 +18,12 @@ export function ProductCard({
   const [justAdded, setJustAdded] = useState<boolean>(false);
   const [imgError, setImgError] = useState<boolean>(false);
 
-  const variants = product.store_variants ?? [];
+  const variants = product.variants ?? [];
   const primaryImage = product.images[0] ?? null;
 
-  // Determine whether this product uses a size dropdown or is a single-size accessory
+  // Treat empty variants as one-size using the product's own stock
   const isSingleSizeAccessory = useMemo(() => {
-    if (variants.length === 0) return false;
+    if (variants.length === 0) return true;
     if (variants.length === 1) {
       const sz = variants[0].size.trim().toUpperCase();
       return !sz || sz === 'ONE SIZE' || sz === 'OS';
@@ -31,16 +31,21 @@ export function ProductCard({
     return false;
   }, [variants]);
 
-  const totalStock = useMemo(
-    () => variants.reduce((sum, v) => sum + Math.max(0, v.stock), 0),
-    [variants]
-  );
+  const totalStock = useMemo(() => {
+    if (variants.length === 0) {
+      return Math.max(0, product.stock);
+    }
+    return variants.reduce((sum, v) => sum + Math.max(0, v.stock), 0);
+  }, [variants, product.stock]);
 
-  const isAllSoldOut = variants.length === 0 || totalStock <= 0;
+  const isAllSoldOut = totalStock <= 0;
 
   // Unique sizes in variant order with aggregated stock across colors
   const sizeOptions = useMemo(() => {
-    const map = new Map<string, { size: string; totalStock: number; firstInStockVariant: StoreVariant | null }>();
+    const map = new Map<
+      string,
+      { size: string; totalStock: number; firstInStockVariant: StoreVariant | null }
+    >();
     for (const variant of variants) {
       const label = variant.size || 'ONE SIZE';
       const existing = map.get(label);
@@ -65,8 +70,16 @@ export function ProductCard({
     if (isAllSoldOut) return;
 
     if (isSingleSizeAccessory) {
-      const targetVariant = variants.find((v) => v.stock > 0);
-      if (!targetVariant) return;
+      const targetVariant: StoreVariant | undefined =
+        variants.length === 0
+          ? {
+              size: 'ONE SIZE',
+              color: '',
+              sku: product.slug || product.id,
+              stock: product.stock,
+            }
+          : variants.find((v) => v.stock > 0);
+      if (!targetVariant || targetVariant.stock <= 0) return;
       onAddToBag(product, targetVariant, 1);
       setJustAdded(true);
       window.setTimeout(() => setJustAdded(false), 1200);

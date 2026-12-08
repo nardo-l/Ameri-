@@ -1,16 +1,16 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { AccountSection, ClientRecord } from '../types';
+import { AccountSection } from '../types';
 
 interface AccountDrawerProps {
-  client: ClientRecord | null;
+  whatsappNumber: string;
   isOpen: boolean;
   initialSection: AccountSection;
   onClose: () => void;
 }
 
 export function AccountDrawer({
-  client,
+  whatsappNumber,
   isOpen,
   initialSection,
   onClose,
@@ -25,9 +25,7 @@ export function AccountDrawer({
 
   if (!isOpen) return null;
 
-  const cleanWhatsapp = client?.whatsapp
-    ? client.whatsapp.replace(/[^\d+]/g, '')
-    : null;
+  const cleanWhatsapp = whatsappNumber ? whatsappNumber.replace(/[^\d+]/g, '') : '';
 
   return (
     <div
@@ -163,7 +161,7 @@ export function AccountDrawer({
                       rel="noopener noreferrer"
                       className="underline"
                     >
-                      {client?.whatsapp}
+                      {whatsappNumber}
                     </a>
                   </p>
                 )}

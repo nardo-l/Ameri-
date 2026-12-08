@@ -9,12 +9,17 @@ export default defineConfig(({mode}) => {
   const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '';
   const supabaseAnonKey =
     env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+  const siteId =
+    env.NEXT_PUBLIC_SITE_ID ||
+    process.env.NEXT_PUBLIC_SITE_ID ||
+    'b88e5f09-34c7-4b38-a9f2-7ed467ae5f7f';
 
   return {
-    envPrefix: ['VITE_', 'SUPABASE_'],
+    envPrefix: ['VITE_', 'SUPABASE_', 'NEXT_PUBLIC_'],
     define: {
       'import.meta.env.SUPABASE_URL': JSON.stringify(supabaseUrl),
       'import.meta.env.SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey),
+      'import.meta.env.NEXT_PUBLIC_SITE_ID': JSON.stringify(siteId),
     },
     plugins: [
       react(),

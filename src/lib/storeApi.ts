@@ -1,6 +1,7 @@
-import { CLIENT_SLUG } from '../data/catalog';
-import { CartItem, ClientRecord, StoreProduct, StoreVariant } from '../types';
-import { isSupabaseConfigured, supabase } from './supabase';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { FALLBACK_WHATSAPP_NUMBER } from '../data/catalog';
+import { CartItem, StoreProduct, StoreVariant } from '../types';
+import { isSupabaseConfigured, SITE_ID, supabase } from './supabase';
 
 /**
  * Validates image URLs from database records so only safe HTTP(S) or root-relative paths render.
@@ -21,45 +22,76 @@ export function sanitizeImageUrl(url: unknown): string | null {
   return null;
 }
 
-function normalizeProduct(raw: Record<string, unknown>, clientId: string): StoreProduct {
-  const rawImages = Array.isArray(raw.images) ? raw.images : [];
-  const images = rawImages
-    .map((img) => sanitizeImageUrl(img))
-    .filter((img): img is string => img !== null);
+function resolveStorageImageUrl(client: SupabaseClient, rawPath: unknown): string | null {
+  if (typeof rawPath !== 'string') return null;
+  const trimmed = rawPath.trim();
+  if (!trimmed) return null;
 
-  const rawVariants = Array.isArray(raw.store_variants)
-    ? (raw.store_variants as Record<string, unknown>[])
-    : [];
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return sanitizeImageUrl(trimmed);
+  }
 
-  const variants: StoreVariant[] = rawVariants
-    .filter((v) => !v.client_id || v.client_id === clientId)
+  const storagePath = trimmed.replace(/^\/+/, '');
+  if (!storagePath) return null;
+
+  const { data } = client.storage.from('site-assets').getPublicUrl(storagePath);
+  return sanitizeImageUrl(data?.publicUrl);
+}
+
+function parseVariants(rawVariants: unknown): StoreVariant[] {
+  let list: unknown[] = [];
+
+  if (Array.isArray(rawVariants)) {
+    list = rawVariants;
+  } else if (typeof rawVariants === 'string' && rawVariants.trim()) {
+    try {
+      const parsed = JSON.parse(rawVariants);
+      if (Array.isArray(parsed)) {
+        list = parsed;
+      }
+    } catch {
+      list = [];
+    }
+  }
+
+  return list
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
     .map((v) => ({
-      id: String(v.id ?? ''),
-      client_id: String(v.client_id ?? clientId),
-      product_id: String(v.product_id ?? raw.id ?? ''),
       size: typeof v.size === 'string' ? v.size.trim() : '',
       color: typeof v.color === 'string' ? v.color.trim() : '',
-      sku: typeof v.sku === 'string' ? v.sku : '',
+      sku: typeof v.sku === 'string' ? v.sku.trim() : '',
       stock: typeof v.stock === 'number' ? v.stock : Number(v.stock ?? 0),
     }));
+}
+
+function normalizeProduct(
+  client: SupabaseClient,
+  raw: Record<string, unknown>
+): StoreProduct {
+  const rawImages = Array.isArray(raw.images) ? raw.images : [];
+  const images = rawImages
+    .map((img) => resolveStorageImageUrl(client, img))
+    .filter((img): img is string => img !== null);
+
+  const variants = parseVariants(raw.variants);
+  const rawStock = typeof raw.stock === 'number' ? raw.stock : Number(raw.stock ?? 0);
 
   return {
     id: String(raw.id ?? ''),
-    client_id: String(raw.client_id ?? clientId),
     name: String(raw.name ?? ''),
     slug: String(raw.slug ?? ''),
     description: typeof raw.description === 'string' ? raw.description : '',
-    category: typeof raw.category === 'string' ? raw.category : 'Essentials',
+    category: typeof raw.category === 'string' && raw.category.trim() ? raw.category : 'Essentials',
     price: typeof raw.price === 'number' ? raw.price : Number(raw.price ?? 0),
     images,
     featured: Boolean(raw.featured),
-    active: Boolean(raw.active),
+    variants,
+    stock: Number.isFinite(rawStock) ? rawStock : 0,
     created_at: String(raw.created_at ?? ''),
-    store_variants: variants,
   };
 }
 
-function requireSupabase() {
+function requireSupabase(): SupabaseClient {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error(
       'Storefront connection is not configured. Please add SUPABASE_URL and SUPABASE_ANON_KEY to your environment.'
@@ -69,69 +101,39 @@ function requireSupabase() {
 }
 
 /**
- * Fetches the AMERI client row (multi-tenant anchor).
+ * Fetches all active products for this website_id from the "products" table.
  */
-export async function fetchClientRecord(): Promise<ClientRecord> {
+export async function fetchActiveProducts(): Promise<StoreProduct[]> {
   const client = requireSupabase();
   const { data, error } = await client
-    .from('clients')
-    .select('id, slug, name, whatsapp')
-    .eq('slug', CLIENT_SLUG)
-    .single();
-
-  if (error || !data) {
-    console.error('Supabase clients query failed:', error ?? 'No matching client row');
-    throw new Error("Couldn't load the store. Please try again.");
-  }
-
-  return {
-    id: String(data.id),
-    slug: String(data.slug),
-    name: String(data.name ?? 'AMERI'),
-    whatsapp: typeof data.whatsapp === 'string' ? data.whatsapp : null,
-  };
-}
-
-/**
- * Fetches all active products and their variants for this client_id, ordered newest first.
- */
-export async function fetchActiveProducts(clientId: string): Promise<StoreProduct[]> {
-  const client = requireSupabase();
-  const { data, error } = await client
-    .from('store_products')
-    .select(
-      'id, client_id, name, slug, description, category, price, images, featured, active, created_at, store_variants(id, client_id, product_id, size, color, sku, stock)'
-    )
-    .eq('client_id', clientId)
-    .eq('active', true)
+    .from('products')
+    .select('id,name,slug,description,category,price,images,featured,variants,stock,created_at')
+    .eq('website_id', SITE_ID)
+    .eq('status', 'active')
+    .order('sort_order')
     .order('created_at', { ascending: false });
 
   if (error) {
-    console.error('Supabase store_products query failed:', error);
+    console.error('Supabase products query failed:', error);
     throw new Error("Couldn't load the store. Please try again.");
   }
 
   return (data ?? []).map((row) =>
-    normalizeProduct(row as Record<string, unknown>, clientId)
+    normalizeProduct(client, row as Record<string, unknown>)
   );
 }
 
 /**
- * Fetches a single active product by slug for this client_id.
+ * Fetches a single active product by slug for this website_id from the "products" table.
  */
-export async function fetchProductBySlug(
-  clientId: string,
-  slug: string
-): Promise<StoreProduct | null> {
+export async function fetchProductBySlug(slug: string): Promise<StoreProduct | null> {
   const client = requireSupabase();
   const { data, error } = await client
-    .from('store_products')
-    .select(
-      'id, client_id, name, slug, description, category, price, images, featured, active, created_at, store_variants(id, client_id, product_id, size, color, sku, stock)'
-    )
-    .eq('client_id', clientId)
+    .from('products')
+    .select('id,name,slug,description,category,price,images,featured,variants,stock,created_at')
+    .eq('website_id', SITE_ID)
     .eq('slug', slug)
-    .eq('active', true)
+    .eq('status', 'active')
     .maybeSingle();
 
   if (error) {
@@ -143,7 +145,78 @@ export async function fetchProductBySlug(
     return null;
   }
 
-  return normalizeProduct(data as Record<string, unknown>, clientId);
+  return normalizeProduct(client, data as Record<string, unknown>);
+}
+
+/**
+ * Fetches the WhatsApp number from site_content (key "whatsapp") for this website_id,
+ * falling back to FALLBACK_WHATSAPP_NUMBER if missing or unavailable.
+ */
+export async function fetchWhatsappNumber(): Promise<string> {
+  if (!isSupabaseConfigured || !supabase) {
+    return FALLBACK_WHATSAPP_NUMBER;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('site_content')
+      .select('*')
+      .eq('website_id', SITE_ID)
+      .eq('key', 'whatsapp')
+      .maybeSingle();
+
+    if (error) {
+      console.warn('Unable to load WhatsApp number from site_content, using fallback:', error);
+      return FALLBACK_WHATSAPP_NUMBER;
+    }
+
+    const row = data as Record<string, unknown> | null;
+    const candidate =
+      (typeof row?.value === 'string' && row.value) ||
+      (typeof row?.content === 'string' && row.content) ||
+      (typeof row?.text === 'string' && row.text) ||
+      '';
+
+    return candidate.trim() || FALLBACK_WHATSAPP_NUMBER;
+  } catch (err) {
+    console.warn('Unable to load WhatsApp number from site_content, using fallback:', err);
+    return FALLBACK_WHATSAPP_NUMBER;
+  }
+}
+
+export function buildWhatsAppOrderUrl(
+  whatsappNumber: string,
+  items: CartItem[],
+  customer?: Partial<CheckoutCustomerInput>
+): string {
+  const digitsOnly = whatsappNumber.replace(/\D/g, '');
+  const fallbackDigits = FALLBACK_WHATSAPP_NUMBER.replace(/\D/g, '');
+  const targetDigits = digitsOnly || fallbackDigits;
+
+  const subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+  const lines = items.map((item) => {
+    const details = [item.color, item.size].filter(Boolean).join(' / ');
+    return `- ${item.quantity}x ${item.productName}${details ? ` (${details})` : ''} — $${
+      item.unitPrice * item.quantity
+    }`;
+  });
+
+  const parts = [
+    'Hello AMERI, I would like to place an order:',
+    '',
+    ...lines,
+    '',
+    `Subtotal: $${subtotal}`,
+  ];
+
+  if (customer?.customerName?.trim()) {
+    parts.push(`Name: ${customer.customerName.trim()}`);
+  }
+  if (customer?.address?.trim()) {
+    parts.push(`Address: ${customer.address.trim()}`);
+  }
+
+  return `https://wa.me/${targetDigits}?text=${encodeURIComponent(parts.join('\n'))}`;
 }
 
 export interface CheckoutCustomerInput {
@@ -159,7 +232,6 @@ export interface CheckoutCustomerInput {
  * on insert-only RLS tables.
  */
 export async function submitOrder(
-  clientId: string,
   customer: CheckoutCustomerInput,
   items: CartItem[]
 ): Promise<{ orderId: string }> {
@@ -174,7 +246,7 @@ export async function submitOrder(
 
   const { error: orderError } = await client.from('store_orders').insert({
     id: orderId,
-    client_id: clientId,
+    client_id: SITE_ID,
     customer_name: customer.customerName.trim(),
     email: customer.email.trim(),
     phone: customer.phone.trim(),
@@ -184,13 +256,14 @@ export async function submitOrder(
   });
 
   if (orderError) {
+    console.error('Supabase store_orders insert failed:', orderError);
     throw new Error('Could not place your order. Please verify your details and try again.');
   }
 
   const orderItemsPayload = items.map((item) => ({
-    client_id: clientId,
+    client_id: SITE_ID,
     order_id: orderId,
-    variant_id: item.variantId,
+    variant_id: null,
     product_name: item.productName,
     size: item.size || 'ONE SIZE',
     qty: item.quantity,
@@ -202,6 +275,7 @@ export async function submitOrder(
     .insert(orderItemsPayload);
 
   if (itemsError) {
+    console.error('Supabase store_order_items insert failed:', itemsError);
     throw new Error('Could not save order items. Please try again or contact support.');
   }
 
@@ -209,18 +283,17 @@ export async function submitOrder(
 }
 
 /**
- * Inserts a newsletter subscription for this client_id.
+ * Inserts a newsletter subscription for this site.
  * Handles Postgres duplicate key error (23505) gracefully.
  */
 export async function subscribeNewsletter(
-  clientId: string,
   email: string
 ): Promise<'subscribed' | 'duplicate'> {
   const client = requireSupabase();
   const normalized = email.trim().toLowerCase();
 
   const { error } = await client.from('store_newsletter').insert({
-    client_id: clientId,
+    client_id: SITE_ID,
     email: normalized,
   });
 
@@ -228,6 +301,7 @@ export async function subscribeNewsletter(
     if (error.code === '23505') {
       return 'duplicate';
     }
+    console.error('Supabase store_newsletter insert failed:', error);
     throw new Error('Unable to join updates right now. Please try again.');
   }
 

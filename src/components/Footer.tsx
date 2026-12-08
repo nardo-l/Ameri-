@@ -4,12 +4,11 @@ import { subscribeNewsletter } from '../lib/storeApi';
 import { AccountSection, AppView } from '../types';
 
 interface FooterProps {
-  clientId: string | null;
   onNavigate: (view: AppView) => void;
   onOpenAccount: (section: AccountSection) => void;
 }
 
-export function Footer({ clientId, onNavigate, onOpenAccount }: FooterProps) {
+export function Footer({ onNavigate, onOpenAccount }: FooterProps) {
   const [email, setEmail] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [isError, setIsError] = useState(false);
@@ -24,18 +23,12 @@ export function Footer({ clientId, onNavigate, onOpenAccount }: FooterProps) {
       return;
     }
 
-    if (!clientId) {
-      setIsError(true);
-      setStatusMessage('Newsletter is unavailable right now. Please try again later.');
-      return;
-    }
-
     setIsError(false);
     setIsSubmitting(true);
     setStatusMessage('');
 
     try {
-      const result = await subscribeNewsletter(clientId, trimmed);
+      const result = await subscribeNewsletter(trimmed);
       if (result === 'duplicate') {
         setStatusMessage("You're already on the list");
       } else {

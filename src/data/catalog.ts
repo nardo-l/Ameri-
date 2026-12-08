@@ -1,9 +1,9 @@
 /**
  * ============================================================================
- * AMERI STOREFRONT EDITORIAL MEDIA & TENANT CONFIGURATION
+ * AMERI STOREFRONT EDITORIAL MEDIA & CONFIGURATION
  * ============================================================================
- * All product, variant, order, and newsletter data is loaded live from
- * Supabase (filtered by the multi-tenant client slug below).
+ * All product, variant, site content, order, and newsletter data is loaded
+ * live from Supabase (filtered by NEXT_PUBLIC_SITE_ID).
  * ============================================================================
  */
 
@@ -11,7 +11,8 @@
 export const LOGO_URL =
   'https://nttbyorabgncamgvllhm.supabase.co/storage/v1/object/public/site-media/file_000000003bc48211ad59db2eab452b27.png';
 
-export const CLIENT_SLUG = 'ameri';
+// Fallback WhatsApp number if site_content key "whatsapp" is not set
+export const FALLBACK_WHATSAPP_NUMBER = '+447700900077';
 
 // Swap in your own .mp4 or .webm campaign video URL
 export const HERO_VIDEO_URL =

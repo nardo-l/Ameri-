@@ -1,10 +1,10 @@
 import { Minus, Plus, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
-import { submitOrder } from '../lib/storeApi';
+import { buildWhatsAppOrderUrl, submitOrder } from '../lib/storeApi';
 import { CartItem } from '../types';
 
 interface CartDrawerProps {
-  clientId: string | null;
+  whatsappNumber: string;
   isOpen: boolean;
   items: CartItem[];
   onClose: () => void;
@@ -15,7 +15,7 @@ interface CartDrawerProps {
 }
 
 export function CartDrawer({
-  clientId,
+  whatsappNumber,
   isOpen,
   items,
   onClose,
@@ -41,6 +41,11 @@ export function CartDrawer({
     0
   );
 
+  const whatsappOrderUrl = buildWhatsAppOrderUrl(whatsappNumber, items, {
+    customerName,
+    address: shippingAddress,
+  });
+
   const handleCheckoutSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (
@@ -53,17 +58,11 @@ export function CartDrawer({
       return;
     }
 
-    if (!clientId) {
-      setFormError('Store connection is unavailable. Please try again in a moment.');
-      return;
-    }
-
     setFormError('');
     setIsSubmitting(true);
 
     try {
       const { orderId } = await submitOrder(
-        clientId,
         {
           customerName,
           email: customerEmail,
@@ -335,8 +334,8 @@ export function CartDrawer({
 
         {/* Footer */}
         {items.length > 0 && checkoutStep !== 'confirmed' && (
-          <div className="p-5 border-t border-[#D9D9D9] bg-[#FFFFFF] shrink-0">
-            <div className="flex items-center justify-between mb-2">
+          <div className="p-5 border-t border-[#D9D9D9] bg-[#FFFFFF] shrink-0 space-y-2.5">
+            <div className="flex items-center justify-between">
               <span className="text-[13px] uppercase tracking-[0.1em] text-[#6B6B6B]">
                 SUBTOTAL
               </span>
@@ -344,27 +343,47 @@ export function CartDrawer({
                 ${subtotal}
               </span>
             </div>
-            <p className="text-[12px] text-[#6B6B6B] mb-4">
+            <p className="text-[12px] text-[#6B6B6B] pb-1">
               Ships in 1–3 business days. Taxes calculated at checkout.
             </p>
 
             {checkoutStep === 'bag' ? (
-              <button
-                type="button"
-                onClick={() => setCheckoutStep('form')}
-                className="w-full h-12 bg-[#111111] text-[#FFFFFF] text-[13px] font-medium uppercase tracking-[0.12em] hover:bg-[#2A2A2A] transition-colors cursor-pointer"
-              >
-                CHECKOUT — ${subtotal}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutStep('form')}
+                  className="w-full h-12 bg-[#111111] text-[#FFFFFF] text-[13px] font-medium uppercase tracking-[0.12em] hover:bg-[#2A2A2A] transition-colors cursor-pointer"
+                >
+                  CHECKOUT — ${subtotal}
+                </button>
+                <a
+                  href={whatsappOrderUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full h-11 border border-[#111111] bg-[#FFFFFF] text-[#111111] text-[12px] font-medium uppercase tracking-[0.12em] hover:bg-[#F4F4F4] transition-colors flex items-center justify-center"
+                >
+                  ORDER VIA WHATSAPP
+                </a>
+              </>
             ) : (
-              <button
-                type="submit"
-                form="ameri-checkout-form"
-                disabled={isSubmitting}
-                className="w-full h-12 bg-[#111111] text-[#FFFFFF] text-[13px] font-medium uppercase tracking-[0.12em] hover:bg-[#2A2A2A] disabled:bg-[#6B6B6B] transition-colors cursor-pointer"
-              >
-                {isSubmitting ? 'PLACING ORDER...' : `PLACE ORDER — $${subtotal}`}
-              </button>
+              <>
+                <button
+                  type="submit"
+                  form="ameri-checkout-form"
+                  disabled={isSubmitting}
+                  className="w-full h-12 bg-[#111111] text-[#FFFFFF] text-[13px] font-medium uppercase tracking-[0.12em] hover:bg-[#2A2A2A] disabled:bg-[#6B6B6B] transition-colors cursor-pointer"
+                >
+                  {isSubmitting ? 'PLACING ORDER...' : `PLACE ORDER — $${subtotal}`}
+                </button>
+                <a
+                  href={whatsappOrderUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full h-11 border border-[#111111] bg-[#FFFFFF] text-[#111111] text-[12px] font-medium uppercase tracking-[0.12em] hover:bg-[#F4F4F4] transition-colors flex items-center justify-center"
+                >
+                  ORDER VIA WHATSAPP
+                </a>
+              </>
             )}
           </div>
         )}

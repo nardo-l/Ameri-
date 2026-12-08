@@ -1,16 +1,6 @@
 export type AppView = 'home' | 'shop-all' | 'product' | 'community';
 
-export interface ClientRecord {
-  id: string;
-  slug: string;
-  name: string;
-  whatsapp: string | null;
-}
-
 export interface StoreVariant {
-  id: string;
-  client_id: string;
-  product_id: string;
   size: string;
   color: string;
   sku: string;
@@ -19,7 +9,6 @@ export interface StoreVariant {
 
 export interface StoreProduct {
   id: string;
-  client_id: string;
   name: string;
   slug: string;
   description: string;
@@ -27,17 +16,17 @@ export interface StoreProduct {
   price: number;
   images: string[];
   featured: boolean;
-  active: boolean;
+  variants: StoreVariant[];
+  stock: number;
   created_at: string;
-  store_variants: StoreVariant[];
 }
 
 export interface CartItem {
-  key: string; // `${productId}__${variantId}`
+  key: string; // `${productId}__${color}__${size}`
   productId: string;
   productSlug: string;
   productName: string;
-  variantId: string;
+  sku: string;
   size: string;
   color: string;
   unitPrice: number;

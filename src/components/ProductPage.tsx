@@ -6,7 +6,6 @@ import { EmptyDropState } from './EmptyDropState';
 import { ProductCard } from './ProductCard';
 
 interface ProductPageProps {
-  clientId: string | null;
   productSlug: string;
   allProducts: StoreProduct[];
   onBack: () => void;
@@ -21,7 +20,6 @@ interface AccordionSection {
 }
 
 export function ProductPage({
-  clientId,
   productSlug,
   allProducts,
   onBack,
@@ -47,23 +45,23 @@ export function ProductPage({
     let cancelled = false;
 
     async function loadProduct() {
-      if (!clientId) {
-        setIsLoading(true);
-        return;
-      }
-
       setIsLoading(true);
       setError(null);
       try {
-        const fetched = await fetchProductBySlug(clientId, productSlug);
+        const fetched = await fetchProductBySlug(productSlug);
         if (cancelled) return;
         setProduct(fetched);
 
         if (fetched) {
-          const variants = fetched.store_variants ?? [];
-          const firstInStock = variants.find((v) => v.stock > 0) ?? variants[0];
-          setSelectedColor(firstInStock?.color || '');
-          setSelectedSize(firstInStock?.size || '');
+          const variants = fetched.variants ?? [];
+          if (variants.length === 0) {
+            setSelectedColor('');
+            setSelectedSize('ONE SIZE');
+          } else {
+            const firstInStock = variants.find((v) => v.stock > 0) ?? variants[0];
+            setSelectedColor(firstInStock?.color || '');
+            setSelectedSize(firstInStock?.size || 'ONE SIZE');
+          }
           setActiveSlide(0);
           setQuantity(1);
           setAddedFeedback(false);
@@ -81,28 +79,43 @@ export function ProductPage({
     return () => {
       cancelled = true;
     };
-  }, [clientId, productSlug, reloadNonce]);
+  }, [productSlug, reloadNonce]);
 
-  const variants = product?.store_variants ?? [];
+  const effectiveVariants = useMemo<StoreVariant[]>(() => {
+    if (!product) return [];
+    const raw = product.variants ?? [];
+    if (raw.length === 0) {
+      return [
+        {
+          size: 'ONE SIZE',
+          color: '',
+          sku: product.slug || product.id,
+          stock: product.stock,
+        },
+      ];
+    }
+    return raw;
+  }, [product]);
 
   const uniqueColors = useMemo(
-    () => Array.from(new Set(variants.map((v) => v.color).filter(Boolean))),
-    [variants]
+    () => Array.from(new Set(effectiveVariants.map((v) => v.color).filter(Boolean))),
+    [effectiveVariants]
   );
 
   const variantsForColor = useMemo(() => {
-    if (!selectedColor || uniqueColors.length === 0) return variants;
-    return variants.filter((v) => v.color === selectedColor);
-  }, [variants, selectedColor, uniqueColors.length]);
+    if (!selectedColor || uniqueColors.length === 0) return effectiveVariants;
+    return effectiveVariants.filter((v) => v.color === selectedColor);
+  }, [effectiveVariants, selectedColor, uniqueColors.length]);
 
   const isSingleSizeAccessory = useMemo(() => {
-    if (variantsForColor.length === 0) return false;
+    if (!product) return false;
+    if ((product.variants ?? []).length === 0) return true;
     if (variantsForColor.length === 1) {
       const sz = variantsForColor[0].size.trim().toUpperCase();
       return !sz || sz === 'ONE SIZE' || sz === 'OS';
     }
     return false;
-  }, [variantsForColor]);
+  }, [product, variantsForColor]);
 
   const selectedVariant = useMemo(() => {
     if (variantsForColor.length === 0) return null;
@@ -115,10 +128,10 @@ export function ProductPage({
   }, [variantsForColor, isSingleSizeAccessory, selectedSize]);
 
   const totalProductStock = useMemo(
-    () => variants.reduce((sum, v) => sum + Math.max(0, v.stock), 0),
-    [variants]
+    () => effectiveVariants.reduce((sum, v) => sum + Math.max(0, v.stock), 0),
+    [effectiveVariants]
   );
-  const isAllSoldOut = variants.length === 0 || totalProductStock <= 0;
+  const isAllSoldOut = totalProductStock <= 0;
   const isSelectedVariantSoldOut = !selectedVariant || selectedVariant.stock <= 0;
 
   const images = product?.images ?? [];
@@ -144,7 +157,7 @@ export function ProductPage({
 
   const handleColorSelect = (color: string) => {
     setSelectedColor(color);
-    const matching = variants.filter((v) => v.color === color);
+    const matching = effectiveVariants.filter((v) => v.color === color);
     const sameSize = matching.find((v) => v.size === selectedSize && v.stock > 0);
     const fallback = matching.find((v) => v.stock > 0) ?? matching[0];
     setSelectedSize((sameSize ?? fallback)?.size ?? '');
@@ -372,12 +385,12 @@ export function ProductPage({
                     </span>
                   </p>
                   <div className="grid grid-cols-4 gap-2">
-                    {variantsForColor.map((variant) => {
+                    {variantsForColor.map((variant, idx) => {
                       const isOutOfStock = variant.stock <= 0;
                       const isSelected = selectedSize === variant.size;
                       return (
                         <button
-                          key={variant.id}
+                          key={variant.sku || `${variant.color}-${variant.size}-${idx}`}
                           type="button"
                           disabled={isOutOfStock}
                           onClick={() => {

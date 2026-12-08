@@ -14,17 +14,17 @@ import { HomePage } from './components/HomePage';
 import { NavDrawer } from './components/NavDrawer';
 import { ProductPage } from './components/ProductPage';
 import { ShopAllPage } from './components/ShopAllPage';
-import { fetchActiveProducts, fetchClientRecord } from './lib/storeApi';
+import { FALLBACK_WHATSAPP_NUMBER } from './data/catalog';
+import { fetchActiveProducts, fetchWhatsappNumber } from './lib/storeApi';
 import {
   AccountSection,
   AppView,
   CartItem,
-  ClientRecord,
   StoreProduct,
   StoreVariant,
 } from './types';
 
-const CART_STORAGE_KEY = 'ameri_bag_v2';
+const CART_STORAGE_KEY = 'ameri_bag_v3';
 
 export default function App() {
   const [view, setView] = useState<AppView>('home');
@@ -34,7 +34,7 @@ export default function App() {
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [accountSection, setAccountSection] = useState<AccountSection>('orders');
 
-  const [client, setClient] = useState<ClientRecord | null>(null);
+  const [whatsappNumber, setWhatsappNumber] = useState<string>(FALLBACK_WHATSAPP_NUMBER);
   const [products, setProducts] = useState<StoreProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -54,10 +54,12 @@ export default function App() {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const clientRow = await fetchClientRecord();
-      setClient(clientRow);
-      const activeProducts = await fetchActiveProducts(clientRow.id);
+      const [activeProducts, fetchedWhatsapp] = await Promise.all([
+        fetchActiveProducts(),
+        fetchWhatsappNumber(),
+      ]);
       setProducts(activeProducts);
+      setWhatsappNumber(fetchedWhatsapp);
     } catch (err) {
       console.error('Store load failed:', err);
       setLoadError("Couldn't load the store. Please try again.");
@@ -113,7 +115,10 @@ export default function App() {
   ) => {
     if (variant.stock <= 0) return;
 
-    const key = `${product.id}__${variant.id}`;
+    const color = variant.color || '';
+    const size = variant.size || 'ONE SIZE';
+    const key = `${product.id}__${color}__${size}`;
+
     setCart((prev) => {
       const existing = prev.find((item) => item.key === key);
       if (existing) {
@@ -129,9 +134,9 @@ export default function App() {
           productId: product.id,
           productSlug: product.slug,
           productName: product.name,
-          variantId: variant.id,
-          size: variant.size || 'ONE SIZE',
-          color: variant.color || '',
+          sku: variant.sku || '',
+          size,
+          color,
           unitPrice: product.price,
           quantity: Math.min(variant.stock, quantity),
           maxStock: variant.stock,
@@ -207,7 +212,6 @@ export default function App() {
 
         {view === 'product' && (
           <ProductPage
-            clientId={client?.id ?? null}
             productSlug={selectedProductSlug}
             allProducts={products}
             onBack={() => navigateTo('shop-all')}
@@ -220,11 +224,7 @@ export default function App() {
       </main>
 
       {/* Dark Footer */}
-      <Footer
-        clientId={client?.id ?? null}
-        onNavigate={navigateTo}
-        onOpenAccount={openAccount}
-      />
+      <Footer onNavigate={navigateTo} onOpenAccount={openAccount} />
 
       {/* Slide-In Drawers */}
       <NavDrawer
@@ -236,7 +236,7 @@ export default function App() {
       />
 
       <CartDrawer
-        clientId={client?.id ?? null}
+        whatsappNumber={whatsappNumber}
         isOpen={isCartOpen}
         items={cart}
         onClose={() => setIsCartOpen(false)}
@@ -247,7 +247,7 @@ export default function App() {
       />
 
       <AccountDrawer
-        client={client}
+        whatsappNumber={whatsappNumber}
         isOpen={isAccountOpen}
         initialSection={accountSection}
         onClose={() => setIsAccountOpen(false)}
