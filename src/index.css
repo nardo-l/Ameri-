@@ -94,6 +94,76 @@
   animation: ameri-hero-spin 0.9s linear infinite;
 }
 
+/* Product Card (full-bleed portrait layout) */
+.ameri-product-card {
+  border-radius: 24px !important;
+  box-shadow:
+    0 12px 32px -8px rgba(17, 17, 17, 0.16),
+    0 4px 12px -4px rgba(17, 17, 17, 0.08) !important;
+  transition:
+    transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ameri-product-card-pill {
+  border-radius: 9999px !important;
+}
+
+.ameri-product-card-img {
+  transition:
+    transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 300ms ease;
+}
+
+.ameri-product-card-secondary {
+  opacity: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ameri-product-card:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      0 18px 40px -10px rgba(17, 17, 17, 0.22),
+      0 6px 16px -4px rgba(17, 17, 17, 0.1) !important;
+  }
+
+  .ameri-product-card:hover .ameri-product-card-img {
+    transform: scale(1.04);
+  }
+
+  .ameri-product-card:hover .ameri-product-card-secondary {
+    opacity: 1;
+  }
+}
+
+.ameri-card-blur {
+  height: max(38%, 112px);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.5) 34%,
+    black 70%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.5) 34%,
+    black 70%
+  );
+}
+
+.ameri-card-scrim {
+  height: max(42%, 120px);
+  background: linear-gradient(
+    to bottom,
+    rgba(10, 10, 10, 0) 0%,
+    rgba(10, 10, 10, 0.58) 38%,
+    rgba(10, 10, 10, 0.86) 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -110,6 +180,12 @@
     display: none !important;
     animation: none !important;
   }
+  .ameri-product-card:hover {
+    transform: none !important;
+  }
+  .ameri-product-card:hover .ameri-product-card-img {
+    transform: none !important;
+  }
   *,
   *::before,
   *::after {
@@ -118,3 +194,4 @@
     animation-iteration-count: 1 !important;
   }
 }
+

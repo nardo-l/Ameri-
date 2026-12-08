@@ -32,6 +32,13 @@ export function ShopAllPage({
     return ['All', ...unique];
   }, [products]);
 
+  const newestProductIds = useMemo(() => {
+    const sorted = [...products].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    return new Set(sorted.slice(0, 3).map((p) => p.id));
+  }, [products]);
+
   const filteredAndSorted = useMemo(() => {
     const base =
       selectedCategory === 'All'
@@ -131,7 +138,7 @@ export function ShopAllPage({
 
       {/* Product Grid States */}
       {isLoading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
           {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
             <ProductCardSkeleton key={idx} />
           ))}
@@ -150,11 +157,12 @@ export function ShopAllPage({
       ) : filteredAndSorted.length === 0 ? (
         <EmptyDropState />
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
           {filteredAndSorted.map((product) => (
             <ProductCard
               key={product.id}
               product={product}
+              isNew={newestProductIds.has(product.id)}
               onSelectProduct={onSelectProduct}
               onAddToBag={onAddToBag}
             />

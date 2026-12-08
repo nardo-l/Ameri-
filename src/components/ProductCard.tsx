@@ -1,35 +1,60 @@
-import { ChevronDown } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { AlertCircle, Ban, Check, Plus, Shirt, Tag } from 'lucide-react';
+import { MouseEvent, useMemo, useState } from 'react';
 import { StoreProduct, StoreVariant } from '../types';
 
 interface ProductCardProps {
   product: StoreProduct;
   onSelectProduct: (slug: string) => void;
   onAddToBag: (product: StoreProduct, variant: StoreVariant, quantity?: number) => void;
+  isNew?: boolean;
+  className?: string;
+}
+
+function formatRelativeAdded(createdAt: string): string {
+  const timestamp = Date.parse(createdAt);
+  if (Number.isNaN(timestamp)) {
+    return 'Added recently';
+  }
+
+  const diffMs = Math.max(0, Date.now() - timestamp);
+  const diffMinutes = Math.floor(diffMs / 60000);
+  if (diffMinutes < 60) {
+    return 'Added just now';
+  }
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) {
+    return `Added ${diffHours} ${diffHours === 1 ? 'hour' : 'hours'} ago`;
+  }
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) {
+    return `Added ${diffDays} ${diffDays === 1 ? 'day' : 'days'} ago`;
+  }
+
+  const diffMonths = Math.floor(diffDays / 30);
+  if (diffMonths < 12) {
+    return `Added ${diffMonths} ${diffMonths === 1 ? 'month' : 'months'} ago`;
+  }
+
+  const diffYears = Math.floor(diffDays / 365);
+  return `Added ${diffYears} ${diffYears === 1 ? 'year' : 'years'} ago`;
 }
 
 export function ProductCard({
   product,
   onSelectProduct,
   onAddToBag,
+  isNew = false,
+  className = 'w-full',
 }: ProductCardProps) {
-  const [selectedSize, setSelectedSize] = useState<string>('');
-  const [sizeError, setSizeError] = useState<boolean>(false);
-  const [justAdded, setJustAdded] = useState<boolean>(false);
-  const [imgError, setImgError] = useState<boolean>(false);
+  const [justAdded, setJustAdded] = useState(false);
+  const [primaryImgError, setPrimaryImgError] = useState(false);
+  const [secondaryImgError, setSecondaryImgError] = useState(false);
 
   const variants = product.variants ?? [];
   const primaryImage = product.images[0] ?? null;
-
-  // Treat empty variants as one-size using the product's own stock
-  const isSingleSizeAccessory = useMemo(() => {
-    if (variants.length === 0) return true;
-    if (variants.length === 1) {
-      const sz = variants[0].size.trim().toUpperCase();
-      return !sz || sz === 'ONE SIZE' || sz === 'OS';
-    }
-    return false;
-  }, [variants]);
+  const secondaryImage = product.images[1] ?? null;
 
   const totalStock = useMemo(() => {
     if (variants.length === 0) {
@@ -38,203 +63,214 @@ export function ProductCard({
     return variants.reduce((sum, v) => sum + Math.max(0, v.stock), 0);
   }, [variants, product.stock]);
 
-  const isAllSoldOut = totalStock <= 0;
-
-  // Unique sizes in variant order with aggregated stock across colors
-  const sizeOptions = useMemo(() => {
-    const map = new Map<
-      string,
-      { size: string; totalStock: number; firstInStockVariant: StoreVariant | null }
-    >();
+  const availableSizesCount = useMemo(() => {
+    if (variants.length === 0) return 0;
+    const available = new Set<string>();
     for (const variant of variants) {
-      const label = variant.size || 'ONE SIZE';
-      const existing = map.get(label);
-      const stock = Math.max(0, variant.stock);
-      if (!existing) {
-        map.set(label, {
-          size: label,
-          totalStock: stock,
-          firstInStockVariant: stock > 0 ? variant : null,
-        });
-      } else {
-        existing.totalStock += stock;
-        if (!existing.firstInStockVariant && stock > 0) {
-          existing.firstInStockVariant = variant;
-        }
+      if (Math.max(0, variant.stock) > 0) {
+        available.add((variant.size || 'ONE SIZE').trim());
       }
     }
-    return Array.from(map.values());
+    return available.size;
   }, [variants]);
 
-  const handleAddClick = () => {
+  const isAllSoldOut = totalStock <= 0;
+
+  const badge = useMemo(() => {
+    if (isAllSoldOut) {
+      return {
+        label: 'Sold out',
+        variant: 'sold-out' as const,
+      };
+    }
+    if (totalStock >= 1 && totalStock <= 5) {
+      return {
+        label: 'Low stock',
+        variant: 'low-stock' as const,
+      };
+    }
+    if (isNew) {
+      return {
+        label: 'New',
+        variant: 'new' as const,
+      };
+    }
+    return null;
+  }, [isAllSoldOut, totalStock, isNew]);
+
+  const relativeAdded = useMemo(
+    () => formatRelativeAdded(product.created_at),
+    [product.created_at]
+  );
+
+  const handleAddToBag = (e: MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
     if (isAllSoldOut) return;
 
-    if (isSingleSizeAccessory) {
-      const targetVariant: StoreVariant | undefined =
-        variants.length === 0
-          ? {
-              size: 'ONE SIZE',
-              color: '',
-              sku: product.slug || product.id,
-              stock: product.stock,
-            }
-          : variants.find((v) => v.stock > 0);
-      if (!targetVariant || targetVariant.stock <= 0) return;
-      onAddToBag(product, targetVariant, 1);
-      setJustAdded(true);
-      window.setTimeout(() => setJustAdded(false), 1200);
-      return;
-    }
+    const targetVariant: StoreVariant | undefined =
+      variants.length === 0
+        ? {
+            size: 'ONE SIZE',
+            color: '',
+            sku: product.slug || product.id,
+            stock: product.stock,
+          }
+        : variants.find((v) => v.stock > 0);
 
-    if (!selectedSize) {
-      setSizeError(true);
-      return;
-    }
+    if (!targetVariant || targetVariant.stock <= 0) return;
 
-    const chosenOption = sizeOptions.find((opt) => opt.size === selectedSize);
-    if (!chosenOption || !chosenOption.firstInStockVariant) {
-      setSizeError(true);
-      return;
-    }
-
-    onAddToBag(product, chosenOption.firstInStockVariant, 1);
-    setSizeError(false);
+    onAddToBag(product, targetVariant, 1);
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 1200);
   };
 
   return (
-    <article className="flex flex-col h-full">
-      {/* Studio Product Image Surface */}
+    <article
+      className={`ameri-product-card group relative aspect-[4/5] overflow-hidden bg-[#1A1A1A] select-none ${className}`}
+    >
+      {/* Full-bleed card navigation trigger */}
       <button
         type="button"
         onClick={() => onSelectProduct(product.slug)}
-        className="group relative w-full aspect-square bg-[#F4F4F4] p-5 sm:p-6 md:p-8 overflow-hidden block text-left cursor-pointer"
-        aria-label={`View ${product.name}`}
-      >
-        {primaryImage && !imgError ? (
+        aria-label={`View ${product.name} — $${product.price}`}
+        className="absolute inset-0 z-10 w-full h-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-white"
+      />
+
+      {/* Full-bleed Product Photography */}
+      {primaryImage && !primaryImgError ? (
+        <>
           <img
             src={primaryImage}
             alt={product.name}
             referrerPolicy="no-referrer"
-            onError={() => setImgError(true)}
-            className={`w-full h-full object-contain transition-transform duration-200 group-hover:scale-[1.03] ${
-              isAllSoldOut ? 'opacity-65' : ''
+            onError={() => setPrimaryImgError(true)}
+            className={`ameri-product-card-img absolute inset-0 w-full h-full object-cover object-center ${
+              isAllSoldOut ? 'opacity-75' : ''
             }`}
           />
-        ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center border border-[#D9D9D9] bg-[#F4F4F4] p-4 text-center">
-            <span className="text-[11px] uppercase tracking-[0.12em] text-[#6B6B6B]">
-              AMERI
-            </span>
-            <span className="mt-1 text-[13px] font-medium uppercase text-[#111111]">
-              {product.name}
-            </span>
-          </div>
-        )}
-      </button>
-
-      {/* Product Info */}
-      <div className="pt-3 pb-3 flex-1 flex flex-col justify-between">
-        <div>
-          <button
-            type="button"
-            onClick={() => onSelectProduct(product.slug)}
-            className="text-left text-[15px] sm:text-[16px] font-medium leading-[1.3] text-[#111111] hover:underline underline-offset-4 cursor-pointer"
-          >
+          {secondaryImage && !secondaryImgError && (
+            <img
+              src={secondaryImage}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              onError={() => setSecondaryImgError(true)}
+              className={`ameri-product-card-img ameri-product-card-secondary hidden md:block absolute inset-0 w-full h-full object-cover object-center ${
+                isAllSoldOut ? 'opacity-75' : ''
+              }`}
+            />
+          )}
+        </>
+      ) : (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#242424] p-4 text-center">
+          <span className="text-[10px] uppercase tracking-[0.14em] text-white/60">
+            AMERI
+          </span>
+          <span className="mt-1 text-[13px] font-medium uppercase text-white/90 line-clamp-2">
             {product.name}
-          </button>
+          </span>
+        </div>
+      )}
 
-          <div className="mt-1 flex items-center gap-2 text-[15px] sm:text-[16px] tabular-nums">
-            <span className="text-[#6B6B6B]">${product.price}</span>
-            {isAllSoldOut && (
-              <span className="text-[11px] uppercase tracking-[0.1em] text-[#6B6B6B]">
-                · SOLD OUT
-              </span>
+      {/* Top-Left Status Pill Badge */}
+      {badge && (
+        <div
+          className={`ameri-product-card-pill pointer-events-none absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 z-20 inline-flex items-center gap-1 sm:gap-1.5 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-[11px] font-medium leading-none tracking-[0.01em] ${
+            badge.variant === 'sold-out'
+              ? 'bg-[#D4D4D4] text-[#262626]'
+              : 'bg-white text-[#111111]'
+          }`}
+        >
+          {badge.variant === 'sold-out' ? (
+            <Ban size={11} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+          ) : badge.variant === 'low-stock' ? (
+            <AlertCircle size={11} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+          ) : (
+            <Tag size={11} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+          )}
+          <span className="whitespace-nowrap">{badge.label}</span>
+        </div>
+      )}
+
+      {/* Progressive Backdrop Blur + Near-Black Gradient Overlay */}
+      <div
+        aria-hidden="true"
+        className="ameri-card-blur pointer-events-none absolute inset-x-0 bottom-0 z-10"
+      />
+      <div
+        aria-hidden="true"
+        className="ameri-card-scrim pointer-events-none absolute inset-x-0 bottom-0 z-10"
+      />
+
+      {/* Bottom Overlay Content */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-2.5 pb-2.5 pt-4 sm:px-4 sm:pb-3.5 sm:pt-5 text-white">
+        <div className="flex items-end justify-between gap-2 sm:gap-3">
+          {/* Price + Product Name + Category */}
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] sm:text-[19px] md:text-[21px] font-bold leading-none tracking-[-0.02em] text-white tabular-nums">
+              ${product.price}
+            </p>
+            <h3 className="mt-1 sm:mt-1.5 text-[11px] sm:text-[13px] md:text-[14px] font-medium leading-tight text-white/80 truncate">
+              {product.name}
+            </h3>
+            <p className="mt-0.5 text-[9.5px] sm:text-[11px] leading-tight text-white/70 truncate">
+              {product.category}
+            </p>
+          </div>
+
+          {/* Right Stats Column */}
+          <div className="shrink-0 border-l border-white/20 pl-2 sm:pl-3 flex flex-col gap-0.5 text-[9.5px] sm:text-[11px] leading-tight tabular-nums">
+            {variants.length > 0 && (
+              <div className="flex items-center gap-1 text-white/90 whitespace-nowrap">
+                <Shirt
+                  size={11}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                  className="shrink-0 text-white/80"
+                />
+                <span className="font-semibold text-white">{availableSizesCount}</span>
+                <span className="text-white/75">Sizes</span>
+              </div>
             )}
+            <div className="flex items-center gap-1 text-white/90 whitespace-nowrap">
+              <span className="font-semibold text-white">{totalStock}</span>
+              <span className="text-white/75">In stock</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Action Row: Size Selector + ADD (or Single ADD TO BAG / SOLD OUT) */}
-      <div>
-        {isSingleSizeAccessory ? (
+        {/* Hairline Divider */}
+        <div className="my-1.5 sm:my-2.5 border-t border-white/20" />
+
+        {/* Footer Row: Relative Time + Add to Bag Pill Button */}
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+          <span className="min-w-0 flex-1 truncate text-[9px] sm:text-[11px] leading-none text-white/75">
+            {relativeAdded}
+          </span>
+
           <button
             type="button"
             disabled={isAllSoldOut}
-            onClick={handleAddClick}
-            className={`w-full h-11 px-4 text-[12px] sm:text-[13px] font-medium uppercase tracking-[0.1em] transition-colors whitespace-nowrap ${
+            onClick={handleAddToBag}
+            aria-label={
               isAllSoldOut
-                ? 'bg-[#E5E5E5] text-[#6B6B6B] cursor-not-allowed'
-                : 'bg-[#111111] text-[#FFFFFF] hover:bg-[#2A2A2A] cursor-pointer'
+                ? `${product.name} is sold out`
+                : `Add ${product.name} to bag`
+            }
+            className={`ameri-product-card-pill pointer-events-auto relative z-30 inline-flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 text-[9.5px] sm:text-[11px] font-medium leading-none whitespace-nowrap shrink-0 transition-colors ${
+              isAllSoldOut
+                ? 'bg-[#D4D4D4]/80 text-[#3F3F3F] cursor-not-allowed'
+                : 'bg-white text-[#111111] hover:bg-white/90 cursor-pointer'
             }`}
           >
-            {isAllSoldOut ? 'SOLD OUT' : justAdded ? 'ADDED TO BAG' : 'ADD TO BAG'}
+            {justAdded ? (
+              <Check size={11} strokeWidth={2.25} aria-hidden="true" className="shrink-0" />
+            ) : (
+              <Plus size={11} strokeWidth={2.25} aria-hidden="true" className="shrink-0" />
+            )}
+            <span>{justAdded ? 'Added' : 'Add to bag'}</span>
           </button>
-        ) : (
-          <div className="grid grid-cols-[1fr_auto] gap-0">
-            <div className="relative">
-              <select
-                value={selectedSize}
-                disabled={isAllSoldOut}
-                onChange={(e) => {
-                  setSelectedSize(e.target.value);
-                  setSizeError(false);
-                }}
-                aria-label={`Select size for ${product.name}`}
-                className={`w-full h-11 pl-3 pr-7 bg-[#FFFFFF] text-[12px] sm:text-[13px] uppercase tracking-[0.06em] border appearance-none ${
-                  isAllSoldOut
-                    ? 'border-[#D9D9D9] text-[#6B6B6B] bg-[#F4F4F4] cursor-not-allowed'
-                    : sizeError
-                    ? 'border-[#111111] bg-[#F4F4F4] text-[#111111] cursor-pointer'
-                    : 'border-[#D9D9D9] text-[#111111] cursor-pointer'
-                }`}
-              >
-                <option value="">{isAllSoldOut ? 'SOLD OUT' : 'SELECT SIZE'}</option>
-                {sizeOptions.map((opt) => (
-                  <option
-                    key={opt.size}
-                    value={opt.size}
-                    disabled={opt.totalStock <= 0}
-                  >
-                    {opt.totalStock <= 0
-                      ? `SIZE: ${opt.size} — SOLD OUT`
-                      : `SIZE: ${opt.size}`}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={14}
-                strokeWidth={1.5}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#111111]"
-              />
-            </div>
-
-            <button
-              type="button"
-              disabled={isAllSoldOut}
-              onClick={handleAddClick}
-              className={`h-11 px-4 sm:px-5 text-[12px] sm:text-[13px] font-medium uppercase tracking-[0.1em] transition-colors whitespace-nowrap shrink-0 ${
-                isAllSoldOut
-                  ? 'bg-[#E5E5E5] text-[#6B6B6B] cursor-not-allowed'
-                  : 'bg-[#111111] text-[#FFFFFF] hover:bg-[#2A2A2A] cursor-pointer'
-              }`}
-            >
-              {isAllSoldOut ? 'SOLD OUT' : justAdded ? 'ADDED' : 'ADD'}
-            </button>
-          </div>
-        )}
-
-        {/* Inline Size Prompt */}
-        {sizeError && !isAllSoldOut && (
-          <p
-            role="alert"
-            className="mt-1.5 text-[11px] uppercase tracking-[0.08em] text-[#111111]"
-          >
-            Please select a size first
-          </p>
-        )}
+        </div>
       </div>
     </article>
   );

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { COMMUNITY_BANNER_IMAGE } from '../data/catalog';
 import { AppView, StoreProduct, StoreVariant } from '../types';
 import { EmptyDropState } from './EmptyDropState';
@@ -29,6 +30,16 @@ export function HomePage({
   const shopAllPreview = products.slice(0, 8);
   const showFeaturedSection = isLoading || Boolean(error) || featuredProducts.length > 0;
 
+  const newestProductIds = useMemo(() => {
+    if (featuredProducts.length > 0) {
+      return new Set(featuredProducts.map((p) => p.id));
+    }
+    const sorted = [...products].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    return new Set(sorted.slice(0, 3).map((p) => p.id));
+  }, [featuredProducts, products]);
+
   return (
     <div>
       {/* 1. Full-Width Video/Campaign Hero */}
@@ -59,9 +70,12 @@ export function HomePage({
           </div>
 
           {isLoading ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12">
+            <div className="flex gap-3 overflow-x-auto pb-3 snap-x snap-mandatory -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible">
               {[0, 1, 2].map((idx) => (
-                <ProductCardSkeleton key={idx} />
+                <ProductCardSkeleton
+                  key={idx}
+                  className="w-[74vw] min-w-[232px] max-w-[300px] shrink-0 snap-start md:w-full md:min-w-0 md:max-w-none"
+                />
               ))}
             </div>
           ) : error ? (
@@ -76,11 +90,13 @@ export function HomePage({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12">
+            <div className="flex gap-3 overflow-x-auto pb-3 snap-x snap-mandatory -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible">
               {featuredProducts.map((product) => (
                 <ProductCard
                   key={product.id}
                   product={product}
+                  isNew={true}
+                  className="w-[74vw] min-w-[232px] max-w-[300px] shrink-0 snap-start md:w-full md:min-w-0 md:max-w-none"
                   onSelectProduct={onSelectProduct}
                   onAddToBag={onAddToBag}
                 />
@@ -144,7 +160,7 @@ export function HomePage({
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
             {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
               <ProductCardSkeleton key={idx} />
             ))}
@@ -164,11 +180,12 @@ export function HomePage({
           <EmptyDropState />
         ) : (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
               {shopAllPreview.map((product) => (
                 <ProductCard
                   key={product.id}
                   product={product}
+                  isNew={newestProductIds.has(product.id)}
                   onSelectProduct={onSelectProduct}
                   onAddToBag={onAddToBag}
                 />
